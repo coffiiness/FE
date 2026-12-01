@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
+import { getDemoAccounts } from '@/utils/demoAccounts'
+import { getResourceErrorMessage } from '@/utils/resourceErrors'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,6 +13,7 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
+const demoAccounts = getDemoAccounts()
 
 const goToSignup = () => {
   router.push({
@@ -20,6 +23,7 @@ const goToSignup = () => {
 }
 
 const handleLogin = async () => {
+  if (loading.value) return
   error.value = ''
   loading.value = true
 
@@ -36,15 +40,17 @@ const handleLogin = async () => {
       router.push('/dashboard')
     }
   } catch (e) {
-    error.value = e.response?.data?.error?.message || '로그인에 실패했습니다.'
+    // Never render arbitrary server text that might echo submitted credentials.
+    error.value = getResourceErrorMessage(e) || '이메일과 비밀번호를 확인한 후 다시 시도해 주세요.'
   } finally {
     loading.value = false
   }
 }
 
-const handleQuickLogin = async (nextEmail, nextPassword) => {
-  email.value = nextEmail
-  password.value = nextPassword
+const handleQuickLogin = async (account) => {
+  if (loading.value || !account) return
+  email.value = account.email
+  password.value = account.password
   await handleLogin()
 }
 </script>
@@ -76,9 +82,9 @@ const handleQuickLogin = async (nextEmail, nextPassword) => {
         <div class="quick-panel__grid">
           <button
             type="button"
-            :disabled="loading"
+            :disabled="loading || !demoAccounts.hr"
             class="quick-panel__button"
-            @click="handleQuickLogin('hr.kim@coffiiness.com', '1q2w3e4r')"
+            @click="handleQuickLogin(demoAccounts.hr)"
           >
             <span class="quick-panel__badge">인사담당자</span>
             <span class="quick-panel__button-title">채용 운영과 자원 관리용 계정</span>
@@ -86,24 +92,21 @@ const handleQuickLogin = async (nextEmail, nextPassword) => {
 
           <button
             type="button"
-            :disabled="loading"
+            :disabled="loading || !demoAccounts.interviewer"
             class="quick-panel__button"
-            @click="handleQuickLogin('dev.han@coffiiness.com', '1q2w3e4r')"
+            @click="handleQuickLogin(demoAccounts.interviewer)"
           >
             <span class="quick-panel__badge">면접관</span>
             <span class="quick-panel__button-title">면접 일정과 후보자 확인용 계정</span>
           </button>
 
-          <button
-            type="button"
-            :disabled="loading"
-            class="quick-panel__button"
-            @click="handleQuickLogin('admin@calfit.com', '1q2w3e4r')"
-          >
-            <span class="quick-panel__badge">관리자</span>
-            <span class="quick-panel__button-title">통계와 리포트 확인용 계정</span>
-          </button>
         </div>
+        <p class="quick-panel__notice">
+          시연 계정은 여러 사용자가 함께 이용하는 체험용 계정입니다. 일부 기능이 제한되며 작성한 데이터는 초기화될 수 있습니다. 실제 개인정보는 입력하지 말아 주세요.
+        </p>
+        <p v-if="!demoAccounts.hr || !demoAccounts.interviewer" class="quick-panel__notice">
+          준비되지 않은 시연 계정의 빠른 로그인은 사용할 수 없습니다. 일반 로그인은 이용할 수 있습니다.
+        </p>
       </aside>
 
       <!-- 중앙: 로그인 카드 -->
@@ -141,7 +144,7 @@ const handleQuickLogin = async (nextEmail, nextPassword) => {
             />
           </label>
 
-          <div v-if="error" class="login-form__error">
+          <div v-if="error" role="alert" class="login-form__error">
             {{ error }}
           </div>
 
@@ -470,6 +473,13 @@ const handleQuickLogin = async (nextEmail, nextPassword) => {
   gap: 0.75rem;
 }
 
+.quick-panel__notice {
+  margin-top: 1rem;
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
 .quick-panel__button {
   width: 100%;
   display: flex;
@@ -665,6 +675,23 @@ const handleQuickLogin = async (nextEmail, nextPassword) => {
 
   100% {
     transform: translate3d(3rem, 1.5rem, 0) scale(1.06);
+  }
+}
+
+@media (max-width: 1100px) {
+  .login-shell__content {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .login-card {
+    order: -1;
+  }
+
+  .login-card,
+  .quick-panel,
+  .careers-panel {
+    width: min(100%, 33.6rem);
   }
 }
 

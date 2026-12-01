@@ -1,3 +1,4 @@
+import { getResourceErrorMessage } from './resourceErrors'
 /**
  * 공통 포맷/유틸리티 함수 모음
  */
@@ -43,6 +44,8 @@ export const getInitials = (name) => {
  * getApiError(e, '저장에 실패했습니다.')
  */
 export const getApiError = (error, fallback = '오류가 발생했습니다.') => {
+  const resourceMessage = getResourceErrorMessage(error)
+  if (resourceMessage) return resourceMessage
   const payload = error?.response?.data?.error
   const messages = {
     WORKSPACE_ALREADY_JOINED: '이미 이 워크스페이스에 가입되어 있습니다.',

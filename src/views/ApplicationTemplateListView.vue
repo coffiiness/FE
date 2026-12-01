@@ -1,10 +1,15 @@
 <script setup>
+import { getApiErrorMessage } from '@/utils/resourceErrors'
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import { useRecruitmentStore } from '@/stores/recruitment'
 import { isTemplateInUse, normalizeTemplateStatus } from '@/utils/templateStatus'
 import { useHrAccessGuard } from '@/composables/useHrAccessGuard'
+
+const demoWorkspace = useDemoWorkspace()
 
 const router = useRouter()
 const recruitmentStore = useRecruitmentStore()
@@ -93,7 +98,7 @@ const handleDeleteConfirm = async () => {
     try {
       await recruitmentStore.deleteTemplate(deleteTarget.value.id)
     } catch (error) {
-      console.error('템플릿 삭제에 실패했습니다.', error)
+      modal.value = { ...modal.value, show: true, title: '삭제 실패', message: getApiErrorMessage(error, '템플릿 삭제에 실패했습니다.'), type: 'warning' }
     }
   }
   showDeleteModal.value = false
@@ -183,10 +188,10 @@ const handleDeleteCancel = () => {
                   </td>
                   <td class="px-6 py-4 text-right">
                     <div v-if="isHrMember" class="flex items-center justify-end gap-2">
-                      <button @click="goToEdit(template.id)" class="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-bold text-brand-700 transition-colors hover:bg-brand-50 hover:text-brand-800">
+                      <button :disabled="demoWorkspace" @click="goToEdit(template.id)" class="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-bold text-brand-700 transition-colors hover:bg-brand-50 hover:text-brand-800">
                         편집
                       </button>
-                      <button @click="openDeleteModal(template)" class="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700">
+                      <button :disabled="demoWorkspace" @click="openDeleteModal(template)" class="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700">
                         삭제
                       </button>
                     </div>

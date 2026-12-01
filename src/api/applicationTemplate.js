@@ -44,43 +44,8 @@ export const applicationTemplateApi = {
     }
   },
 
-  async createTemplate(payload) {
-    try {
-      return await api.post(BASE_PATH, payload)
-    } catch (error) {
-      const workspaceBasePath = resolveWorkspaceBasePath()
-      if (!workspaceBasePath || !shouldFallbackWorkspacePath(error)) throw error
-      return api.post(workspaceBasePath, payload)
-    }
-  },
-
-  async updateTemplate(templateId, payload) {
-    try {
-      return await api.put(`${BASE_PATH}/${templateId}`, payload)
-    } catch (error) {
-      const workspaceBasePath = resolveWorkspaceBasePath()
-      if (!workspaceBasePath || !shouldFallbackWorkspacePath(error)) throw error
-      return api.put(`${workspaceBasePath}/${templateId}`, payload)
-    }
-  },
-
-  async updateTemplateStatus(templateId, status) {
-    try {
-      return await api.patch(`${BASE_PATH}/${templateId}/status`, { status })
-    } catch (error) {
-      const workspaceBasePath = resolveWorkspaceBasePath()
-      if (!workspaceBasePath || !shouldFallbackWorkspacePath(error)) throw error
-      return api.patch(`${workspaceBasePath}/${templateId}/status`, { status })
-    }
-  },
-
-  async deleteTemplate(templateId) {
-    try {
-      return await api.delete(`${BASE_PATH}/${templateId}`)
-    } catch (error) {
-      const workspaceBasePath = resolveWorkspaceBasePath()
-      if (!workspaceBasePath || !shouldFallbackWorkspacePath(error)) throw error
-      return api.delete(`${workspaceBasePath}/${templateId}`)
-    }
-  }
+  createTemplate(payload) { return api.post(BASE_PATH, payload) },
+  updateTemplate(templateId, payload) { return api.put(`${BASE_PATH}/${templateId}`, payload) },
+  updateTemplateStatus(templateId, status) { return api.patch(`${BASE_PATH}/${templateId}/status`, { status }) },
+  deleteTemplate(templateId) { return api.delete(`${BASE_PATH}/${templateId}`) }
 }

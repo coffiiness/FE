@@ -1,4 +1,5 @@
 <script setup>
+import { getResourceErrorMessage } from '@/utils/resourceErrors'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { recruitmentApi } from '@/api/recruitment'
@@ -319,7 +320,12 @@ const exportToExcel = async () => {
 
     const filename = getFilenameFromContentDisposition(response?.headers?.['content-disposition']) || getDefaultExportFilename()
     triggerDownload(blob, filename)
-  } catch {
+  } catch (error) {
+    const resourceMessage = getResourceErrorMessage(error)
+    if (resourceMessage) {
+      alert(resourceMessage)
+      return
+    }
     try {
       await generateClientExcel()
     } catch {

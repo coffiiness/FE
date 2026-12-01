@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NotificationDropdown from '@/components/NotificationDropdown.vue'
 import NotificationToast from '@/components/NotificationToast.vue'
@@ -8,6 +8,8 @@ import { storeToRefs } from 'pinia'
 import { useAuth } from '@/composables/useAuth'
 import { useHrAccessGuard } from '@/composables/useHrAccessGuard'
 import { workspaceApi } from '@/api/workspace'
+import { DEMO_WORKSPACE_KEY, isDemoWorkspace } from '@/composables/useDemoWorkspace'
+import { getApiErrorMessage } from '@/utils/resourceErrors'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +19,21 @@ const sidebarQuery = ref('')
 const sidebarSearchInput = ref(null)
 
 const { user, logout } = useAuth()
+const serverWorkspace = ref(null)
+const demoWorkspace = computed(() => isDemoWorkspace(serverWorkspace.value))
+provide(DEMO_WORKSPACE_KEY, demoWorkspace)
+let disposed = false
+let sessionKey = `${localStorage.getItem('accessToken')}:${localStorage.getItem('workspaceId')}`
+const handleSessionChange = () => {
+  const nextKey = `${localStorage.getItem('accessToken')}:${localStorage.getItem('workspaceId')}`
+  if (nextKey !== sessionKey) {
+    sessionKey = nextKey
+    serverWorkspace.value = null
+    notificationStore.stopNotificationStream()
+    // Existing app has no in-place workspace switcher. Re-resolve on next layout mount.
+  }
+}
+watch(() => [user.value, route.fullPath], handleSessionChange)
 const {
   memberType,
   loadMemberType
@@ -32,11 +49,15 @@ const userRoleLabel = computed(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
+  notificationStore.stopNotificationStream()
+  window.removeEventListener('storage', handleSessionChange)
   window.removeEventListener('keydown', handleGlobalSidebarSearchShortcut)
 })
 const workspaceLabel = computed(() => workspaceName.value || '워크스페이스')
 
 onMounted(async () => {
+  const mountedSessionKey = sessionKey
   try {
     await loadMemberType()
   } catch (e) {
@@ -46,6 +67,9 @@ onMounted(async () => {
   try {
     const response = await workspaceApi.getMyWorkspace()
     const currentWorkspace = response?.data?.data
+    if (disposed) return
+    if (mountedSessionKey !== sessionKey || mountedSessionKey !== `${localStorage.getItem('accessToken')}:${localStorage.getItem('workspaceId')}`) return
+    serverWorkspace.value = currentWorkspace || null
     workspaceName.value =
       currentWorkspace?.name || workspaceName.value
   } catch (e) {
@@ -53,16 +77,19 @@ onMounted(async () => {
   }
 
   try {
+    if (disposed || mountedSessionKey !== sessionKey) return
     await notificationStore.initialize()
   } catch (error) {
-    console.error('알림 초기화 실패:', error)
+    if (!disposed) streamError.value = getApiErrorMessage(error, '알림을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.')
   }
+  if (disposed) return
   window.addEventListener('keydown', handleGlobalSidebarSearchShortcut)
+  window.addEventListener('storage', handleSessionChange)
 })
 
 const isNotificationOpen = ref(false)
 const notificationStore = useNotificationStore()
-const { unreadCount, realtimeToast } = storeToRefs(notificationStore)
+const { unreadCount, realtimeToast, streamError } = storeToRefs(notificationStore)
 
 const openRealtimeToastTarget = async (target) => {
   notificationStore.dismissRealtimeToast()
@@ -511,6 +538,11 @@ watch(
       </header>
 
       <div class="flex-1 overflow-auto custom-scrollbar">
+        <div v-if="demoWorkspace" role="note" class="border-b border-teal-200 bg-teal-50 px-5 py-3 text-sm leading-6 text-teal-900">
+          <strong>현재 시연 환경 이용 중</strong> · 일부 위험 기능의 이용이 제한됩니다.
+          데이터는 초기화될 수 있습니다. 실제 개인정보를 입력하지 말아 주세요.
+        </div>
+        <p v-if="streamError" role="status" class="border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-900">{{ streamError }}</p>
         <div class="p-8 max-w-[1600px] mx-auto">
           <router-view />
         </div>

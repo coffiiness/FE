@@ -1,4 +1,6 @@
 <script setup>
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { reactive, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ScheduleListModal from '@/components/schedule/ScheduleListModal.vue'
@@ -14,6 +16,8 @@ import { useRecruitmentStore } from '@/stores/recruitment'
 import { useOrganizationStore } from '@/stores/organization'
 import { useScheduleStore } from '@/stores/schedule'
 import { storeToRefs } from 'pinia'
+
+const demoWorkspace = useDemoWorkspace()
 
 const route = useRoute()
 const router = useRouter()
@@ -1484,6 +1488,7 @@ const loadAutomationTemplates = async () => {
 }
 
 const submitAutomationRule = async () => {
+  if (demoWorkspace.value || automationSaving.value) return
   if (!canMoveApplicants.value) return
   if (!automationForm.value.recruitmentProcessId || !automationForm.value.templateCode) {
     automationError.value = '프로세스와 템플릿 코드를 입력해주세요.'
@@ -1526,6 +1531,7 @@ const submitAutomationRule = async () => {
 }
 
 const deleteAutomationRule = async (ruleId) => {
+  if (demoWorkspace.value || automationSaving.value) return
   if (!canMoveApplicants.value) return
   if (!window.confirm('이 자동화 규칙을 삭제할까요?')) return
 
@@ -2816,7 +2822,7 @@ const handleApplicantResumeDownload = async () => {
                 <input v-model="automationForm.templateCode" type="text" placeholder="DOCUMENT_PASS" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
               </div>
               <div class="flex gap-2">
-                <button type="submit" :disabled="automationSaving" class="flex-1 rounded-xl bg-slate-900 text-white px-3 py-2 text-sm font-bold disabled:opacity-60">
+                <button type="submit" :disabled="automationSaving || demoWorkspace" class="flex-1 rounded-xl bg-slate-900 text-white px-3 py-2 text-sm font-bold disabled:opacity-60">
                   {{ editingRuleId ? '규칙 수정' : '규칙 추가' }}
                 </button>
                 <button v-if="editingRuleId" type="button" @click="resetAutomationForm" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600">
@@ -2842,8 +2848,8 @@ const handleApplicantResumeDownload = async () => {
                       <p class="text-[11px] text-slate-500 font-medium">{{ rule.triggerType }} -> {{ rule.actionType }}</p>
                     </div>
                     <div class="flex gap-2">
-                      <button @click="startEditAutomationRule(rule)" class="text-xs font-bold text-brand-600">수정</button>
-                      <button @click="deleteAutomationRule(rule.ruleId)" class="text-xs font-bold text-rose-600">삭제</button>
+                      <button :disabled="demoWorkspace || automationSaving" @click="startEditAutomationRule(rule)" class="disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-brand-600">수정</button>
+                      <button :disabled="demoWorkspace || automationSaving" @click="deleteAutomationRule(rule.ruleId)" class="disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-rose-600">삭제</button>
                     </div>
                   </div>
                   <p class="text-xs text-slate-600">
@@ -2922,7 +2928,7 @@ const handleApplicantResumeDownload = async () => {
               {{ automationError }}
             </div>
             <div class="flex gap-2">
-              <button type="submit" :disabled="automationSaving" class="flex-1 rounded-xl bg-slate-900 text-white px-3 py-2.5 text-sm font-bold disabled:opacity-60">
+              <button type="submit" :disabled="automationSaving || demoWorkspace" class="flex-1 rounded-xl bg-slate-900 text-white px-3 py-2.5 text-sm font-bold disabled:opacity-60">
                 {{ editingRuleId ? '규칙 수정' : '규칙 추가' }}
               </button>
               <button
@@ -2965,8 +2971,8 @@ const handleApplicantResumeDownload = async () => {
                     </p>
                   </div>
                   <div class="flex gap-2">
-                    <button type="button" @click="openRuleModal(rule.recruitmentProcessId, rule)" class="text-xs font-bold text-brand-600">수정</button>
-                    <button type="button" @click="deleteAutomationRule(rule.ruleId)" class="text-xs font-bold text-rose-600">삭제</button>
+                    <button type="button" :disabled="demoWorkspace || automationSaving" @click="openRuleModal(rule.recruitmentProcessId, rule)" class="disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-brand-600">수정</button>
+                    <button type="button" :disabled="demoWorkspace || automationSaving" @click="deleteAutomationRule(rule.ruleId)" class="disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-rose-600">삭제</button>
                   </div>
                 </div>
               </article>
