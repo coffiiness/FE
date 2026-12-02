@@ -1,5 +1,5 @@
 <script setup>
-import { getResourceErrorMessage } from '@/utils/resourceErrors'
+import { getApiErrorMessage } from '@/utils/resourceErrors'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { recruitmentApi } from '@/api/recruitment'
@@ -266,53 +266,13 @@ const triggerDownload = (blob, filename) => {
   window.URL.revokeObjectURL(blobUrl)
 }
 
-const getExportErrorMessage = (error) => {
-  return (
-    error?.response?.data?.message ||
-    error?.response?.data?.error?.message ||
-    '엑셀 파일 다운로드에 실패했습니다.'
-  )
-}
-
-const generateClientExcel = async () => {
-  const XLSX = await import('xlsx')
-  const rows = filteredApplicants.value.map((a) => ({
-    '지원자명': a.name || '-',
-    '이메일': a.email || '-',
-    '공고': a.job || '-',
-    '진행 상태': a.status || '-',
-    '다음 일정': a.nextSchedule || '-',
-    '지원일': a.appliedDate || '-'
-  }))
-
-  if (rows.length === 0) {
-    rows.push({ '지원자명': '', '이메일': '', '공고': '', '진행 상태': '', '다음 일정': '', '지원일': '' })
-  }
-
-  const ws = XLSX.utils.json_to_sheet(rows)
-  ws['!cols'] = [
-    { wch: 15 }, { wch: 30 }, { wch: 25 },
-    { wch: 12 }, { wch: 18 }, { wch: 14 }
-  ]
-
-  if (rows.length === 1 && !rows[0]['지원자명']) {
-    const range = XLSX.utils.decode_range(ws['!ref'])
-    range.e.r = 0
-    ws['!ref'] = XLSX.utils.encode_range(range)
-  }
-
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, '지원자 목록')
-  XLSX.writeFile(wb, getDefaultExportFilename())
-}
-
 const exportToExcel = async () => {
   if (isExporting.value) return
 
   isExporting.value = true
 
   try {
-    const response = await applicantApi.exportApplicantsWithFallback(buildExportParams())
+    const response = await applicantApi.exportApplications(buildExportParams())
     const contentType = response?.headers?.['content-type'] || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     const blob = response?.data instanceof Blob
       ? response.data
@@ -321,16 +281,9 @@ const exportToExcel = async () => {
     const filename = getFilenameFromContentDisposition(response?.headers?.['content-disposition']) || getDefaultExportFilename()
     triggerDownload(blob, filename)
   } catch (error) {
-    const resourceMessage = getResourceErrorMessage(error)
-    if (resourceMessage) {
-      alert(resourceMessage)
-      return
-    }
-    try {
-      await generateClientExcel()
-    } catch {
-      alert(getExportErrorMessage(null))
-    }
+    // 서버 제한(409 행 수 초과, 429)을 포함한 모든 실패의 처리 지점.
+    // 불러온 목록으로 로컬 파일을 만들면 서버 export 제한 우회가 되므로 로컬 생성 금지.
+    alert(getApiErrorMessage(error, '엑셀 파일 다운로드에 실패했습니다.'))
   } finally {
     isExporting.value = false
   }
