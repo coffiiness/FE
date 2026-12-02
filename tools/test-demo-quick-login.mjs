@@ -452,3 +452,58 @@ test('SSE unavailable or invalid Retry-After falls back to bounded backoff', asy
   }
 })
 
+
+test('applicant Excel export calls only the BE export endpoint once and never falls back', async () => {
+  const h = await harness()
+  h.context.localStorage.setItem('accessToken', 'synthetic-member-token')
+  h.context.localStorage.setItem('workspaceId', 'workspace-a')
+  const { default: api } = await h.load('src/api/index.js')
+  const { applicantApi } = await h.load('src/api/applicant.js')
+  const seen = []
+  api.defaults.adapter = async config => {
+    seen.push({ url: config.url, method: config.method, responseType: config.responseType, params: config.params, tenant: config.headers['X-Tenant-ID'] })
+    return { status: 200, data: new Blob(['xlsx']), headers: {}, config }
+  }
+  await applicantApi.exportApplications({ search: '김', job: '백엔드', status: '서류 검토' })
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].url, '/applications/excel')
+  assert.equal(seen[0].method, 'get')
+  assert.equal(seen[0].responseType, 'blob')
+  assert.equal(seen[0].tenant, 'workspace-a')
+  assert.equal(seen[0].params.search, '김')
+  assert.equal(seen[0].params.job, '백엔드')
+  assert.equal(seen[0].params.status, '서류 검토')
+  for (const status of [400, 404, 405, 409, 429, 500]) {
+    seen.length = 0
+    api.defaults.adapter = async config => { seen.push(config.url); throw new axios.AxiosError('synthetic', 'ERR_BAD_RESPONSE', config, null, { status, data: {}, headers: {} }) }
+    await assert.rejects(applicantApi.exportApplications({}))
+    assert.deepEqual(seen, ['/applications/excel'], `status ${status} must not try another path`)
+  }
+})
+
+test('applicant list Excel failures show guidance and never build a client-side file', async () => {
+  const exportErrors = [
+    [{ response: { status: 409, data: { error: { customCode: 'EXPORT_ROW_LIMIT_EXCEEDED' } }, headers: {} } }, '조회 범위를 줄인 후'],
+    [{ response: { status: 429, data: { error: { customCode: 'RATE_LIMIT_EXCEEDED' } }, headers: { 'retry-after': '20' } } }, '약 20초 후'],
+    [{ response: { status: 404, data: {}, headers: {} } }, '엑셀 파일 다운로드에 실패했습니다.'],
+    [{ message: 'Network Error' }, '엑셀 파일 다운로드에 실패했습니다.']
+  ]
+  for (const [error, expected] of exportErrors) {
+    let exportCalls = 0
+    const vue = { ref: (value) => ({ value }), computed: (get) => ({ get value() { return get() } }), onMounted: () => {}, watch: () => {} }
+    const h = await harness({ extraStubs: { vue,
+      '@/api/recruitment': { recruitmentApi: {} }, '@/api/applicationBoard': { applicationBoardApi: {} },
+      '@/api/applicant': { applicantApi: { exportApplications: async () => { exportCalls++; throw error } } } } })
+    const alerts = []
+    h.context.alert = (message) => alerts.push(message)
+    let objectUrls = 0
+    h.context.window.URL = { createObjectURL: () => { objectUrls++; return 'blob:synthetic' }, revokeObjectURL: () => {} }
+    const view = await h.load('src/views/ApplicantListView.vue', ['exportToExcel', 'isExporting'])
+    await view.exportToExcel()
+    assert.equal(exportCalls, 1)
+    assert.equal(alerts.length, 1)
+    assert.ok(alerts[0].includes(expected), alerts[0])
+    assert.equal(objectUrls, 0, 'no local file download on failure')
+    assert.equal(view.isExporting.value, false)
+  }
+})
