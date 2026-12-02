@@ -1,4 +1,6 @@
 <script setup>
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import ScheduleListModal from '@/components/schedule/ScheduleListModal.vue'
 import ScheduleCreateModal from '@/components/schedule/ScheduleCreateModal.vue'
@@ -15,6 +17,8 @@ import { clearGoogleCalendarCache } from '@/utils/googleCalendarSession'
 import { getApiError } from '@/utils/format'
 
 // 1. 상태 및 상수 정의
+const demoWorkspace = useDemoWorkspace()
+
 const currentView = ref('MONTH')
 const viewOptions = [
   { label: '일', value: 'DAY' },
@@ -1167,9 +1171,9 @@ const confirmDisconnectGoogleCalendar = async () => {
 
           <button
             type="button"
-            class="toolbar-button mt-1 w-full justify-center"
+            class="disabled:opacity-50 disabled:cursor-not-allowed toolbar-button mt-1 w-full justify-center"
             :class="isGoogleConnected ? 'toolbar-button-subtle' : 'toolbar-button-primary'"
-            @click="isGoogleConnected ? disconnectGoogleCalendar() : connectGoogleCalendar()"
+            :disabled="demoWorkspace || isGoogleConnecting" @click="isGoogleConnected ? disconnectGoogleCalendar() : connectGoogleCalendar()"
           >
             {{ isGoogleConnected ? '연동 해제' : '구글 캘린더 연동하기' }}
           </button>

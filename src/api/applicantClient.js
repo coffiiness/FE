@@ -1,5 +1,7 @@
 import axios from 'axios'
 import router from '@/router'
+import { normalizeResourceError } from '@/utils/resourceErrors'
+import { installMutationDeduplication } from '@/utils/mutationRequests'
 import {
   clearApplicantWorkspaceId,
   getApplicantWorkspaceId
@@ -24,6 +26,8 @@ const applicantApi = axios.create({
     'Content-Type': 'application/json'
   }
 })
+
+installMutationDeduplication(applicantApi)
 
 applicantApi.interceptors.request.use(
   (config) => {
@@ -53,7 +57,8 @@ applicantApi.interceptors.response.use(
     }
     return response
   },
-  (error) => {
+  async (error) => {
+    await normalizeResourceError(error)
     if (error.response?.status === 401) {
       const workspaceId = getApplicantWorkspaceId()
       localStorage.removeItem('applicantAccessToken')

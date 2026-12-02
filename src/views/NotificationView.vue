@@ -1,4 +1,7 @@
 <script setup>
+import { getApiErrorMessage } from '@/utils/resourceErrors'
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -16,6 +19,8 @@ import ScheduleDetailModal from '@/components/schedule/ScheduleDetailModal.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import { storeToRefs } from 'pinia'
 import { useScheduleStore } from '@/stores/schedule'
+
+const demoWorkspace = useDemoWorkspace()
 
 const route = useRoute()
 const router = useRouter()
@@ -94,7 +99,7 @@ const syncFromRoute = async () => {
     await store.fetchNotifications({ filter: selectedFilter.value, page: 0 })
   } catch (error) {
     console.error('알림 목록 조회 실패:', error)
-    pageError.value = '알림 목록을 불러오지 못했습니다.'
+    pageError.value = getApiErrorMessage(error, '알림 목록을 불러오지 못했습니다.')
   }
 }
 
@@ -203,7 +208,7 @@ const openNotification = async (item) => {
     await router.push(resolved?.matched?.length ? target : buildNotificationFallbackRoute(item))
   } catch (error) {
     console.error('알림 열기 실패:', error)
-    pageError.value = '알림을 여는 중 문제가 발생했습니다.'
+    pageError.value = getApiErrorMessage(error, '알림을 여는 중 문제가 발생했습니다.')
   }
 }
 
@@ -213,7 +218,7 @@ const handleReadAll = async () => {
     await store.markAllRead()
   } catch (error) {
     console.error('전체 읽음 실패:', error)
-    pageError.value = '전체 읽음 처리에 실패했습니다.'
+    pageError.value = getApiErrorMessage(error, '전체 읽음 처리에 실패했습니다.')
   }
 }
 
@@ -223,7 +228,7 @@ const handleDelete = async (id) => {
     await store.removeNotification(id)
   } catch (error) {
     console.error('알림 삭제 실패:', error)
-    pageError.value = '알림 삭제에 실패했습니다.'
+    pageError.value = getApiErrorMessage(error, '알림 삭제에 실패했습니다.')
   }
 }
 
@@ -233,7 +238,7 @@ const handleDeleteAll = async () => {
     await store.removeAllNotifications()
   } catch (error) {
     console.error('전체 삭제 실패:', error)
-    pageError.value = '전체 삭제에 실패했습니다.'
+    pageError.value = getApiErrorMessage(error, '전체 삭제에 실패했습니다.')
   }
 }
 
@@ -243,7 +248,7 @@ const loadMore = async () => {
     await store.fetchNextNotifications()
   } catch (error) {
     console.error('알림 추가 조회 실패:', error)
-    pageError.value = '알림을 더 불러오지 못했습니다.'
+    pageError.value = getApiErrorMessage(error, '알림을 더 불러오지 못했습니다.')
   } finally {
     loadingMore.value = false
   }
@@ -320,7 +325,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               class="rounded-full border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
-              :disabled="notifications.length === 0 || isRemovingAll"
+              :disabled="demoWorkspace || notifications.length === 0 || isRemovingAll"
               @click="handleDeleteAll"
             >
               전체 삭제

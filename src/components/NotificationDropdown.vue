@@ -1,4 +1,5 @@
 <script setup>
+import { getApiErrorMessage } from '@/utils/resourceErrors'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore, formatNotificationTimeAgo, buildNotificationFallbackRoute, getNotificationVisualType } from '@/stores/notification'
@@ -122,7 +123,7 @@ const handleNotificationClick = async (item) => {
     await navigateToNotificationTarget(item)
   } catch (error) {
     console.error('알림 이동 실패:', error)
-    actionError.value = '알림 이동에 실패했습니다. 다시 한 번 시도해 주세요.'
+    actionError.value = getApiErrorMessage(error, '알림 이동에 실패했습니다. 다시 한 번 시도해 주세요.')
   }
 }
 
@@ -131,7 +132,7 @@ const handleDelete = async (id) => {
     await store.removeNotification(id)
   } catch (error) {
     console.error('알림 삭제 실패:', error)
-    actionError.value = '알림 삭제에 실패했습니다.'
+    actionError.value = getApiErrorMessage(error, '알림 삭제에 실패했습니다.')
   }
 }
 
@@ -140,7 +141,7 @@ const handleReadAll = async () => {
     await store.markAllRead()
   } catch (error) {
     console.error('전체 읽음 처리 실패:', error)
-    actionError.value = '전체 읽음 처리에 실패했습니다.'
+    actionError.value = getApiErrorMessage(error, '전체 읽음 처리에 실패했습니다.')
   }
 }
 

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { notificationApi } from '@/api/notification'
+import { createNotificationStream } from '@/utils/notificationStream'
 
 export const NOTIFICATION_FILTERS = [
   { label: '전체', value: 'ALL' },
@@ -40,7 +41,6 @@ const createCategoryCountMap = () => ({
 const DEFAULT_DROPDOWN_SIZE = 5
 const DEFAULT_PAGE_SIZE = 20
 const TOAST_PREVIEW_SIZE = 10
-const SSE_RETRY_DELAY = 3000
 const TOAST_DURATION = 5000
 
 const pad = (value) => String(value).padStart(2, '0')
@@ -177,11 +177,11 @@ export const useNotificationStore = defineStore('notification', () => {
   const isNotificationPageActive = ref(false)
   const isStreamConnected = ref(false)
   const realtimeToast = ref(null)
+  const streamError = ref('')
   const streamListeners = new Set()
 
-  let streamAbortController = null
-  let streamReconnectTimer = null
-  let streamStoppedManually = false
+  let initializePromise = null
+  let lifecycle = 0
   let toastTimer = null
 
   const unreadCount = computed(() => unreadCountValue.value)
@@ -210,12 +210,15 @@ export const useNotificationStore = defineStore('notification', () => {
   const filteredUnreadCount = computed(() => unreadCountsByCategory.value[activeFilter.value] ?? 0)
 
   const fetchUnreadCount = async () => {
+    const current = lifecycle
     const response = await notificationApi.getUnreadCount()
+    if (current !== lifecycle) return 0
     unreadCountValue.value = Number(response?.data?.data?.unreadCount || 0)
     return unreadCountValue.value
   }
 
   const fetchDropdownNotifications = async ({ size = DEFAULT_DROPDOWN_SIZE, type } = {}) => {
+    const current = lifecycle
     loadingDropdown.value = true
     try {
       const response = await notificationApi.getUnreadList({
@@ -224,6 +227,7 @@ export const useNotificationStore = defineStore('notification', () => {
         ...(type ? { type } : {})
       })
       const { contents } = extractContents(response)
+      if (current !== lifecycle) return []
       dropdownNotifications.value = contents
       return contents
     } finally {
@@ -237,6 +241,7 @@ export const useNotificationStore = defineStore('notification', () => {
     filter = activeFilter.value,
     append = false
   } = {}) => {
+    const current = lifecycle
     loadingList.value = true
     try {
       const response = await notificationApi.getList({
@@ -244,6 +249,7 @@ export const useNotificationStore = defineStore('notification', () => {
         size
       })
       const { contents, hasNext: next } = extractContents(response)
+      if (current !== lifecycle) return []
 
       notifications.value = append ? [...notifications.value, ...contents] : contents
       currentPage.value = page
@@ -269,9 +275,15 @@ export const useNotificationStore = defineStore('notification', () => {
 
   const initialize = async () => {
     if (initialized.value) return
-    await Promise.all([fetchUnreadCount(), fetchDropdownNotifications()])
-    startNotificationStream()
-    initialized.value = true
+    if (initializePromise) return initializePromise
+    const current = lifecycle
+    initializePromise = Promise.all([fetchUnreadCount(), fetchDropdownNotifications()])
+      .then(() => {
+        if (current !== lifecycle) return
+        startNotificationStream()
+        initialized.value = true
+      }).finally(() => { if (current === lifecycle) initializePromise = null })
+    return initializePromise
   }
 
   const refreshVisibleData = async () => {
@@ -333,6 +345,7 @@ export const useNotificationStore = defineStore('notification', () => {
   }
 
   const handleStreamEvent = async (event) => {
+    const current = lifecycle
     let payload = null
 
     if (event.data) {
@@ -363,10 +376,11 @@ export const useNotificationStore = defineStore('notification', () => {
       const notificationId = payload?.notificationId ?? null
 
       await refreshVisibleData()
+      if (current !== lifecycle) return
 
       if (!isNotificationPageActive.value && !isDropdownOpen.value && notificationId != null) {
         const preview = await fetchNotificationPreview(notificationId)
-        if (preview) {
+        if (preview && current === lifecycle) {
           showRealtimeToast(preview)
         }
       }
@@ -375,96 +389,44 @@ export const useNotificationStore = defineStore('notification', () => {
     }
   }
 
+  let streamBuffer = ''
+  let streamDecoder = new TextDecoder('utf-8')
+  const stream = createNotificationStream({
+    getSession: () => ({
+      accessToken: localStorage.getItem('accessToken'),
+      workspaceId: localStorage.getItem('workspaceId'),
+      url: `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'}/notifications/stream`
+    }),
+    onConnected: (connected) => {
+      isStreamConnected.value = connected
+      if (connected) {
+        streamBuffer = ''
+        streamDecoder = new TextDecoder('utf-8')
+        streamError.value = ''
+      }
+    },
+    onError: (message) => { streamError.value = message },
+    onChunk: async (value) => {
+      streamBuffer += streamDecoder.decode(value, { stream: true })
+      const parts = streamBuffer.split(/\r?\n\r?\n/)
+      streamBuffer = parts.pop() || ''
+      for (const part of parts) await handleStreamEvent(parseSseChunk(part))
+    }
+  })
+  const startNotificationStream = () => stream.start()
   const stopNotificationStream = () => {
-    streamStoppedManually = true
-    clearToastTimer()
-
-    if (streamReconnectTimer) {
-      clearTimeout(streamReconnectTimer)
-      streamReconnectTimer = null
-    }
-
-    if (streamAbortController) {
-      streamAbortController.abort()
-      streamAbortController = null
-    }
-
-    isStreamConnected.value = false
-  }
-
-  const scheduleReconnect = () => {
-    if (streamReconnectTimer || streamStoppedManually) return
-
-    streamReconnectTimer = setTimeout(() => {
-      streamReconnectTimer = null
-      startNotificationStream()
-    }, SSE_RETRY_DELAY)
-  }
-
-  const startNotificationStream = async () => {
-    if (typeof window === 'undefined') return
-    if (streamAbortController) return
-
-    streamStoppedManually = false
-
-    const accessToken = localStorage.getItem('accessToken')
-    const workspaceId = localStorage.getItem('workspaceId')
-
-    if (!accessToken || !workspaceId) return
-
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
-    const streamUrl = `${baseUrl}/notifications/stream`
-
-    streamAbortController = new AbortController()
-
-    try {
-      const response = await fetch(streamUrl, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'X-Tenant-ID': workspaceId,
-          Accept: 'text/event-stream',
-          'Cache-Control': 'no-cache'
-        },
-        cache: 'no-store',
-        signal: streamAbortController.signal
-      })
-
-      if (!response.ok || !response.body) {
-        throw new Error(`SSE connection failed: ${response.status}`)
-      }
-
-      isStreamConnected.value = true
-
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder('utf-8')
-      let buffer = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
-        const parts = buffer.split('\n\n')
-        buffer = parts.pop() || ''
-
-        for (const part of parts) {
-          const parsed = parseSseChunk(part)
-          await handleStreamEvent(parsed)
-        }
-      }
-    } catch (error) {
-      if (error?.name !== 'AbortError') {
-        console.error('알림 SSE 연결 실패:', error)
-      }
-    } finally {
-      isStreamConnected.value = false
-      streamAbortController = null
-
-      if (!streamStoppedManually) {
-        scheduleReconnect()
-      }
-    }
+    lifecycle += 1
+    initialized.value = false
+    initializePromise = null
+    stream.stop()
+    dismissRealtimeToast()
+    streamError.value = ''
+    loadingList.value = false
+    loadingDropdown.value = false
+    notifications.value = []
+    dropdownNotifications.value = []
+    unreadCountValue.value = 0
+    streamBuffer = ''
   }
 
   const setDropdownOpen = (value) => {
@@ -574,6 +536,7 @@ export const useNotificationStore = defineStore('notification', () => {
     isRemovingAll,
     isStreamConnected,
     realtimeToast,
+    streamError,
     fetchUnreadCount,
     fetchDropdownNotifications,
     fetchNotifications,

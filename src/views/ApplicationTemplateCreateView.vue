@@ -1,10 +1,15 @@
 <script setup>
+import { getApiErrorMessage } from '@/utils/resourceErrors'
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import { useRecruitmentStore } from '@/stores/recruitment'
 import { TEMPLATE_STATUS, normalizeTemplateStatus } from '@/utils/templateStatus'
 import { useHrAccessGuard } from '@/composables/useHrAccessGuard'
+
+const demoWorkspace = useDemoWorkspace()
 
 const router = useRouter()
 const route = useRoute()
@@ -181,6 +186,7 @@ const handleCancel = () => {
 }
 
 const handleSave = async () => {
+  if (demoWorkspace.value && isEditMode.value) return
   const actionLabel = isEditMode.value ? '지원서 템플릿 수정' : '지원서 템플릿 생성'
   if (!(await ensureHrAccess(`${actionLabel}은 인사담당자만 가능합니다.`))) {
     return
@@ -201,7 +207,7 @@ const handleSave = async () => {
 
     router.push('/recruitment/templates')
   } catch (error) {
-    console.error('템플릿 저장에 실패했습니다:', error)
+    modal.value = { ...modal.value, show: true, title: '저장 실패', message: getApiErrorMessage(error, '템플릿 저장에 실패했습니다.'), type: 'warning' }
   }
 }
 
@@ -267,8 +273,8 @@ const saveButtonText = computed(() => (isEditMode.value ? '수정' : '적용'))
                 취소
               </button>
               <button
-                @click="handleSave"
-                class="inline-flex h-12 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+                :disabled="demoWorkspace && isEditMode" @click="handleSave"
+                class="disabled:opacity-50 disabled:cursor-not-allowed inline-flex h-12 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700"
               >
                 {{ saveButtonText }}
               </button>

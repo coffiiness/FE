@@ -1,4 +1,6 @@
 <script setup>
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
@@ -10,6 +12,8 @@ import { formatDate, getInitials, getApiError } from '@/utils/format'
 import { clearGoogleCalendarCache } from '@/utils/googleCalendarSession'
 
 // ── 공통 모달 ─────────────────────────────────────────────────────────────────
+const demoWorkspace = useDemoWorkspace()
+
 const router = useRouter()
 const { modal, openModal, onModalConfirm, onModalCancel } = useModal()
 
@@ -338,10 +342,10 @@ const deleteGroup = (group) => {
 <template>
   <div class="min-h-screen bg-slate-50 px-8 pt-2 pb-8 font-sans text-slate-700">
     <header class="flex justify-between items-end mb-8">
-      <button @click="leaveWorkspace" class="px-5 py-3 bg-white hover:bg-rose-50 text-rose-500 border border-rose-200 rounded-xl transition-all shadow-sm font-medium text-sm">워크스페이스 탈퇴</button>
+      <button :disabled="demoWorkspace" @click="leaveWorkspace" class="disabled:opacity-50 disabled:cursor-not-allowed px-5 py-3 bg-white hover:bg-rose-50 text-rose-500 border border-rose-200 rounded-xl transition-all shadow-sm font-medium text-sm">워크스페이스 탈퇴</button>
       <div v-if="isHr" class="flex gap-3">
         <button @click="openGroupModal" class="px-5 py-3 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 rounded-xl transition-all shadow-sm font-medium">+ 그룹 추가</button>
-        <button @click="openInviteModal" class="px-6 py-3 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl shadow-lg shadow-teal-600/20 transition-all">멤버 초대</button>
+        <button :disabled="demoWorkspace" @click="openInviteModal" class="disabled:opacity-50 disabled:cursor-not-allowed px-6 py-3 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl shadow-lg shadow-teal-600/20 transition-all">멤버 초대</button>
       </div>
     </header>
 
@@ -371,8 +375,8 @@ const deleteGroup = (group) => {
               </div>
               <button
                 v-if="isHr"
-                @click.stop="deleteGroup(group)"
-                class="text-slate-300 hover:text-rose-500 transition-colors opacity-0 group-hover/item:opacity-100 flex-shrink-0 ml-1"
+                :disabled="demoWorkspace" @click.stop="deleteGroup(group)"
+                class="disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 hover:text-rose-500 transition-colors opacity-0 group-hover/item:opacity-100 flex-shrink-0 ml-1"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -435,8 +439,8 @@ const deleteGroup = (group) => {
                   <select
                     :value="getCurrentGroupId(member)"
                     @change="handleGroupChange(member, $event.target.value)"
-                    :disabled="!isHr"
-                    class="appearance-none pl-3 pr-7 py-1.5 text-xs font-semibold rounded-lg outline-none transition-all border"
+                    :disabled="!isHr || demoWorkspace"
+                    class="disabled:opacity-50 disabled:cursor-not-allowed appearance-none pl-3 pr-7 py-1.5 text-xs font-semibold rounded-lg outline-none transition-all border"
                     :class="[
                       member.group ? 'bg-white hover:shadow-sm' : 'bg-slate-50 text-slate-400 border-slate-200 hover:border-teal-400 hover:text-teal-600',
                       isHr ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
@@ -458,8 +462,8 @@ const deleteGroup = (group) => {
                   <select
                     :value="member.memberType"
                     @change="handleMemberTypeChange(member, $event.target.value)"
-                    :disabled="!isHr"
-                    class="appearance-none pl-3 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-500 outline-none transition-all"
+                    :disabled="!isHr || demoWorkspace"
+                    class="disabled:opacity-50 disabled:cursor-not-allowed appearance-none pl-3 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-500 outline-none transition-all"
                     :class="isHr ? 'cursor-pointer hover:border-teal-400 hover:text-teal-600' : 'cursor-not-allowed opacity-60'"
                   >
                     <option v-for="mt in memberTypes" :key="mt" :value="mt">{{ memberTypeLabels[mt] }}</option>
@@ -473,7 +477,7 @@ const deleteGroup = (group) => {
               </div>
             </td>
             <td class="px-6 py-5 text-right">
-              <button v-if="isHr" @click="removeMember(member.id)" class="text-slate-300 hover:text-rose-500 transition-colors">
+              <button v-if="isHr" :disabled="demoWorkspace" @click="removeMember(member.id)" class="disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 hover:text-rose-500 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               </button>
             </td>

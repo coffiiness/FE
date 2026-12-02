@@ -54,7 +54,8 @@ export function useAuth() {
       user.value = response.data.data
       localStorage.setItem('user', JSON.stringify(response.data.data))
     } catch (error) {
-      logout()
+      if (error.response?.status === 401) logout()
+      else throw error
     }
   }
 

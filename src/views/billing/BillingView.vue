@@ -1,4 +1,6 @@
 <script setup>
+import { useDemoWorkspace } from '@/composables/useDemoWorkspace'
+
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk'
@@ -13,6 +15,8 @@ import {
   getSubscription,
   getPaymentHistory
 } from '@/api/payment'
+
+const demoWorkspace = useDemoWorkspace()
 
 const route = useRoute()
 
@@ -187,6 +191,7 @@ onMounted(async () => {
 })
 
 const openTossBillingAuth = async () => {
+  if (loading.value || demoWorkspace.value) return
   if (!ensureHrBillingAccess('카드 등록 및 변경은 인사담당자만 가능합니다.')) {
     return
   }
@@ -212,6 +217,7 @@ const openTossBillingAuth = async () => {
 }
 
 const handlePlanChange = async (planId) => {
+  if (loading.value || demoWorkspace.value) return
   if (!ensureHrBillingAccess('요금제 변경은 인사담당자만 가능합니다.')) {
     return
   }
@@ -328,8 +334,8 @@ const doDowngrade = async () => {
             </div>
           </div>
           <button
-            class="px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors shrink-0"
-            @click="ensureHrBillingAccess('요금제 변경은 인사담당자만 가능합니다.') && (showSubscriptionModal = true)"
+            class="disabled:opacity-50 disabled:cursor-not-allowed px-4 py-2 text-sm font-medium text-white bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors shrink-0"
+            :disabled="demoWorkspace || loading" @click="ensureHrBillingAccess('요금제 변경은 인사담당자만 가능합니다.') && (showSubscriptionModal = true)"
           >
             구독 변경
           </button>
@@ -352,8 +358,8 @@ const doDowngrade = async () => {
             <span v-else class="text-sm text-gray-500">등록된 카드가 없습니다.</span>
           </div>
           <button
-            class="text-sm font-medium text-gray-700 hover:text-brand-600 transition-colors flex items-center gap-1"
-            @click="openTossBillingAuth"
+            class="disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium text-gray-700 hover:text-brand-600 transition-colors flex items-center gap-1"
+            :disabled="demoWorkspace || loading" @click="openTossBillingAuth"
           >
             {{ registeredCard ? '변경하기' : '등록하기' }}
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

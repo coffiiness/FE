@@ -1,6 +1,8 @@
 import axios from 'axios'
 import router from '@/router'
 import { clearGoogleCalendarCache } from '@/utils/googleCalendarSession'
+import { normalizeResourceError } from '@/utils/resourceErrors'
+import { installMutationDeduplication } from '@/utils/mutationRequests'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1',
@@ -8,6 +10,8 @@ const api = axios.create({
     'Content-Type': 'application/json'
   }
 })
+
+installMutationDeduplication(api)
 
 api.interceptors.request.use(
   (config) => {
@@ -32,8 +36,9 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status
+    await normalizeResourceError(error)
 
     // Mutating requests and one-time OAuth codes must never be replayed here.
     // Membership conflicts are handled explicitly by each screen.

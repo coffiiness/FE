@@ -148,68 +148,14 @@ export const applicantApi = {
     throw lastError
   },
 
-  exportApplicants(params = {}) {
-    return api.get('/applicants/export', {
+  // BE export에서 테넌트 범위·행 수·요청 횟수 제한 적용.
+  // 요청은 1회만, 경로 fallback 및 클라이언트 생성 대체 없음(제한 우회 방지).
+  exportApplications(params = {}) {
+    return api.get('/applications/excel', {
       params: normalizeKeywordParams(params),
       ...buildTenantHeaderConfig(),
       responseType: 'blob'
     })
-  },
-
-  exportApplicantsExcel(params = {}) {
-    return api.get('/applicants/excel', {
-      params: normalizeKeywordParams(params),
-      ...buildTenantHeaderConfig(),
-      responseType: 'blob'
-    })
-  },
-
-  exportWorkspaceApplicants(workspaceId, params = {}) {
-    return api.get(`/workspaces/${workspaceId}/applicants/export`, {
-      params: normalizeKeywordParams(params),
-      ...buildTenantHeaderConfig(workspaceId),
-      responseType: 'blob'
-    })
-  },
-
-  exportWorkspaceApplicantsExcel(workspaceId, params = {}) {
-    return api.get(`/workspaces/${workspaceId}/applicants/excel`, {
-      params: normalizeKeywordParams(params),
-      ...buildTenantHeaderConfig(workspaceId),
-      responseType: 'blob'
-    })
-  },
-
-  async exportApplicantsWithFallback(params = {}) {
-    const workspaceId = getWorkspaceIdFromStorage()
-
-    if (workspaceId) {
-      try {
-        return await this.exportWorkspaceApplicants(workspaceId, params)
-      } catch (workspaceExportError) {
-        if (!shouldFallbackToWorkspaceEndpoint(workspaceExportError)) {
-          throw workspaceExportError
-        }
-
-        try {
-          return await this.exportWorkspaceApplicantsExcel(workspaceId, params)
-        } catch (workspaceExcelError) {
-          if (!shouldFallbackToWorkspaceEndpoint(workspaceExcelError)) {
-            throw workspaceExcelError
-          }
-        }
-      }
-    }
-
-    try {
-      return await this.exportApplicants(params)
-    } catch (primaryError) {
-      if (!shouldFallbackToWorkspaceEndpoint(primaryError)) {
-        throw primaryError
-      }
-
-      return this.exportApplicantsExcel(params)
-    }
   },
 
   getApplicants(params = {}) {
